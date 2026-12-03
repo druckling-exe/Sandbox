@@ -48,3 +48,12 @@ EVALUATION
  Final presentation
 3 pts – Clarity in project description, well-organized code structure, and clear articulation of
 challenges faces and their solutions
+
+3 Sections
+Visualization
+Worked on by: Layla
+Analysis
+Worked on by: Alicia, Cole
+Stratifying data
+Worked on by: Gabi
+
