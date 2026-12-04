@@ -1,1 +1,60 @@
 clear all; close all;
+%% Setup
+
+% import dataset
+importdata samples-testing.xlsx;
+% store table as data variable
+data = readtable('samples-testing.xlsx');
+
+% Convert gender and arrythmia columns to numeric arrays for analysis
+gender = data{2:end, 5};
+arrythmia = data{2:end, 6};
+
+% convert gender to categorical 'M'/'F' -> 1, 2 
+genderCat = categorical(data.Gender);
+
+% convert table to array
+table = table2array(data(2:end, 1:4));
+gender = table2array(data(2:end, 5));
+arrythmia = table2array(data(2:end, 6));
+Amplitude = table2array(data(2:end, 1));
+RR = table2array(data(2:end, 2));
+Speed = table2array(data(2:end, 3));
+Age = table2array(data(2:end, 4));
+
+% define classes (normal, AF, noisy)
+classes = ["Normal", "AF"];
+
+
+% define sampling frequency based on data set
+ sf = 250  % (Hz)
+ %? can't find in data set, need info to plot 
+ % Amplitude vs time
+
+
+% summary stats
+ageStats = [mean(Age) median(Age) std(Age)];
+amplitudeStats = [mean(Amplitude) median(Amplitude) std(Amplitude)];
+RRStats = [mean(RR) median(RR) std(RR)];
+speedStats = [mean(Speed) median(Speed) std(Speed)];
+
+% convert gender to categorical 'M'/'F' -> 1, 2 
+genderCat = categorical(data.Gender);
+
+% store as a categorical variable with fixed order for plotting
+classes = categorical(cleanClass, ["Normal", "AF", "Noisy"]);
+gender = genderCat;
+
+
+%% identify R-Peak and RR interval
+
+% time vector in seconds
+t = (0:height(data)-1)' / sf; 
+
+% test plot amplitude vs time
+figure;
+plot(t, data.Amplitude);
+title('ECG Amplitude vs. Time');
+xlabel('Time (s)');
+ylabel('Amplitude');
+grid on;
