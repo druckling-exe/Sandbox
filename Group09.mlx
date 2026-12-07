@@ -1,5 +1,6 @@
 clc; % clear the command window first
 close all; % close any old figures
+%clear all; % we have this commented out because the imported data sits in the workspace and clearing in means we have to import it every time
 rng(42); % same random results every run
 
 data = loadData(samples_training); % fix labels and drop empty rows
