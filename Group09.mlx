@@ -1,127 +1,127 @@
-% Arrhythmia detection
-% random forest on Amplitude, RR, Speed
-% predicts N, B, T or VT for each sample
-% needs: samples_training table in the workspace
-% needs: Statistics and Machine Learning Toolbox
+clc; % clear the command window first
+close all; % close any old figures
+rng(42); % same random results every run
 
-clc; close all; % no "clear" - keeps the imported table
-rng(42); % same results every run
+data = loadData(samples_training); % fix labels and drop empty rows
 
-% 1. Load and clean
-data = loadData(samples_training); % fix labels, drop empty rows
+% look at the data before doing anything else
+plotClasses(data.Arrhythmia); % show how many samples are in each class
+plotRealRhythms(data); % show real RR and amplitude lines
+plotExampleEcgs(); % show cartoon ECG of each rhythm
 
-% 2. Look at the data first
-plotClasses(data.Arrhythmia); % how many of each class
-plotRealRhythms(data); % real RR + amplitude lines
-plotExampleEcgs(); % example ECG of each rhythm
-
-% 3. Features and labels
-featureNames = {'Amplitude', 'RR', 'Speed'}; % inputs to the model
-X = data{:, featureNames}; % numbers only
+% pick the model inputs and the answer
+featureNames = {'Amplitude', 'RR', 'Speed'}; % columns the model will use
+X = data{:, featureNames}; % inputs as plain numbers
 Y = data.Arrhythmia; % the answer (N, B, T, VT)
-% Age and Gender left out on purpose
-% they give away the patient, not the rhythm
+% Age and Gender left out on purpose, they give away the patient not the rhythm
 
-% 4. Split into train and test
+% split the data into train and test
 split  = cvpartition(Y, 'HoldOut', 0.3); % 70% train, 30% test
 XTrain = X(training(split), :); % training inputs
 YTrain = Y(training(split)); % training answers
 XTest  = X(test(split), :); % test inputs
 YTest  = Y(test(split)); % test answers
 
-% 5. Train the model
-model = trainModel(XTrain, YTrain); % fit the forest
+model = trainModel(XTrain, YTrain); % train the forest
 
-% 6. Test the model
 YPred = predict(model, XTest); % guess the unseen test samples
-showResults(YTest, YPred, 'Which rhythm? (N / B / T / VT)');
-showResults(toBinary(YTest), toBinary(YPred), 'Arrhythmia or not?');
+showResults(YTest, YPred, 'Which rhythm? (N / B / T / VT)'); % results for all 4 classes
+showResults(toBinary(YTest), toBinary(YPred), 'Arrhythmia or not?'); % results for normal vs arrhythmia
 
-%% ---------------- functions ----------------
 
-function data = loadData(rawTable)
-% clean up the imported table
-    data = rawTable; % copy it
+
+%%%%% Local Function %%%%%
+
+
+%Function to clean up the imported table
+function data = loadData(rawTable) % fix labels and drop empty rows
+    data = rawTable; % make a copy of the table
     labels = erase(string(data.Arrhythmia), "("); % "(N" becomes "N"
-    data.Arrhythmia = categorical(labels, {'N','B','T','VT'}); % fixed order
-    data = rmmissing(data); % drop empty rows
+    data.Arrhythmia = categorical(labels, {'N','B','T','VT'}); % turn labels into categories in a fixed order
+    data = rmmissing(data); % drop rows with empty values
 end
 
-function model = trainModel(X, Y)
-% random forest that treats rare classes fairly
-    tree  = templateTree('MinLeafSize', 2); % small leaves ok
+
+%Function to train the random forest
+function model = trainModel(X, Y) % random forest that treats rare classes fairly
+    tree  = templateTree('MinLeafSize', 2); % small leaves are ok
     model = fitcensemble(X, Y, ...
-        'Method', 'Bag', ... % bagged trees = forest
+        'Method', 'Bag', ... % bagged trees make a forest
         'NumLearningCycles', 200, ... % 200 trees
-        'Learners', tree, ...
-        'Prior', 'uniform');  % N is 96% of data, so balance it
+        'Learners', tree, ... % use the tree settings from above
+        'Prior', 'uniform'); % N is 96% of the data so balance the classes
 end
 
-function yBinary = toBinary(Y)
-% merge B, T, VT into one "Arrhythmia" class
-    isBad   = Y ~= 'N'; % true if not normal
-    yBinary = categorical(isBad, [false true], {'Normal','Arrhythmia'});
+
+%Function to merge the 3 arrhythmias into one class
+function yBinary = toBinary(Y) % normal vs arrhythmia
+    isBad   = Y ~= 'N'; % true if the beat is not normal
+    yBinary = categorical(isBad, [false true], {'Normal','Arrhythmia'}); % rename true/false
 end
 
-function showResults(yTrue, yPred, titleText)
-% print accuracy and draw the confusion chart
-    fprintf('\n%s\n', titleText); % section heading
-    fprintf('  overall accuracy: %.1f%%\n', 100*mean(yTrue == yPred));
-    classes = categories(yTrue); % class names
-    for k = 1:numel(classes)
-        isThis = yTrue == classes{k}; % true samples of this class
-        found  = mean(yPred(isThis) == classes{k}); % fraction found (recall)
-        fprintf('  %s found: %.1f%%\n', classes{k}, 100*found);
+
+%Function to print the scores and draw the confusion chart
+function showResults(yTrue, yPred, titleText) % print accuracy and draw the chart
+    fprintf('\n%s\n', titleText); % print the heading
+    fprintf('  overall accuracy: %.1f%%\n', 100*mean(yTrue == yPred)); % percent of guesses that were right
+    classes = categories(yTrue); % get the class names
+    for k = 1:numel(classes) % loop through each class
+        isThis = yTrue == classes{k}; % find the true samples of this class
+        found  = mean(yPred(isThis) == classes{k}); % fraction the model found (recall)
+        fprintf('  %s found: %.1f%%\n', classes{k}, 100*found); % print it
     end
-    figure('Name', titleText); % new window
+    figure('Name', titleText); % open a new window
     cm = confusionchart(yTrue, yPred, ...
-        'RowSummary', 'row-normalized', ... % right side = recall
-        'ColumnSummary', 'column-normalized'); % bottom = precision
-    cm.Title = {titleText, ...
+        'RowSummary', 'row-normalized', ... % right side shows recall
+        'ColumnSummary', 'column-normalized'); % bottom shows precision
+    cm.Title = {titleText, ... % chart title plus a short legend
         'grid = counts, diagonal = correct', ...
         'right = % of each true class found', ...
         'bottom = % of each guess that was right'};
 end
 
-function plotClasses(Y)
-% bar chart of class sizes
-    counts = countcats(Y); % samples per class
-    names  = categories(Y); % class names
-    figure('Name', 'Class counts'); % new window
-    b = bar(categorical(names, names), counts); % keep N B T VT order
-    set(gca, 'YScale', 'log'); % small classes stay visible
+
+%Function to plot how many samples are in each class
+function plotClasses(Y) % bar chart of class sizes
+    counts = countcats(Y); % count samples per class
+    names  = categories(Y); % get the class names
+    figure('Name', 'Class counts'); % open a new window
+    b = bar(categorical(names, names), counts); % keep the N B T VT order
+    set(gca, 'YScale', 'log'); % log scale so small classes stay visible
     ylim([10 5000]); % start below VT (31) or its bar vanishes
     text(b.XEndPoints(:), b.YEndPoints(:), compose('%d', counts(:)), ...
-        'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom');  % number on top
-    xlabel('N normal, B bigeminy, T trigeminy, VT ventricular tachycardia');
-    ylabel('Samples (log scale)');
-    title('Class counts - very unbalanced');
-    grid on;
+        'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom'); % put the number on top of each bar
+    xlabel('N normal, B bigeminy, T trigeminy, VT ventricular tachycardia'); % explain the letters
+    ylabel('Samples (log scale)'); % y label
+    title('Class counts - very unbalanced'); % chart title
+    grid on; % turn on the grid
 end
 
-function plotRealRhythms(data)
-% real dataset values, 40 samples in a row per rhythm
+
+%Function to plot real dataset values for each rhythm
+function plotRealRhythms(data) % 40 samples in a row per rhythm
     classes = categories(data.Arrhythmia); % N B T VT
-    names   = rhythmNames(); % full names
-    figure('Name', 'Real data'); % new window
-    for k = 1:numel(classes)
-        rows = data(data.Arrhythmia == classes{k}, :); % just this class
-        rows = rows(1:min(40, height(rows)), :); % first 40 samples
+    names   = rhythmNames(); % full names for the titles
+    figure('Name', 'Real data'); % open a new window
+    for k = 1:numel(classes) % loop through each rhythm
+        rows = data(data.Arrhythmia == classes{k}, :); % keep only this class
+        rows = rows(1:min(40, height(rows)), :); % take the first 40 samples
         subplot(numel(classes), 1, k); % stack the plots
-        yyaxis left;  plot(rows.RR, '-o', 'MarkerSize', 3); % RR on the left
-        ylabel('RR (s)');
-        yyaxis right; plot(rows.Amplitude, '-s', 'MarkerSize', 3); % amplitude on the right
-        ylabel('Amplitude');
-        title(names{k});
+        yyaxis left;  plot(rows.RR, '-o', 'MarkerSize', 3); % RR on the left axis
+        ylabel('RR (s)'); % left label
+        yyaxis right; plot(rows.Amplitude, '-s', 'MarkerSize', 3); % amplitude on the right axis
+        ylabel('Amplitude'); % right label
+        title(names{k}); % rhythm name
     end
-    xlabel('Sample number (in order)');
-    sgtitle('Real dataset values for each rhythm');
+    xlabel('Sample number (in order)'); % x label
+    sgtitle('Real dataset values for each rhythm'); % big title on top
 end
 
-function plotExampleEcgs()
-% cartoon ECGs - made up, NOT from the dataset
-    t     = 0:0.004:6; % 6 seconds
-    names = rhythmNames(); % full names
+
+%Function to plot cartoon ECGs (made up, NOT from the dataset)
+function plotExampleEcgs() % one fake ECG per rhythm
+    t     = 0:0.004:6; % 6 seconds of time
+    names = rhythmNames(); % full names for the titles
     a = 0.5:1.3:5.5; % bigeminy: normal beats
     c = 0.5:2.4:5.5; % trigeminy: start of each group
     % when each beat happens, for each rhythm
@@ -134,35 +134,37 @@ function plotExampleEcgs()
              [false(size(a)), true(size(a))], ...
              [false(size(c)), false(size(c)), true(size(c))], ...
              true(size(times{4}))};
-    figure('Name', 'Example ECGs'); % new window
-    for k = 1:4
+    figure('Name', 'Example ECGs'); % open a new window
+    for k = 1:4 % loop through the 4 rhythms
         subplot(4, 1, k); % stack the plots
-        plot(t, ecgTrace(t, times{k}, wide{k}), 'LineWidth', 1.2);
-        xlim([0 6]); ylim([-0.7 1.6]);
-        ylabel('mV (cartoon)');
-        title(names{k});
+        plot(t, ecgTrace(t, times{k}, wide{k}), 'LineWidth', 1.2); % draw the trace
+        xlim([0 6]); ylim([-0.7 1.6]); % same axes for all 4
+        ylabel('mV (cartoon)'); % y label
+        title(names{k}); % rhythm name
     end
-    xlabel('Time (s)');
-    sgtitle('Example ECG shapes (synthetic, not from the dataset)');
+    xlabel('Time (s)'); % x label
+    sgtitle('Example ECG shapes (synthetic, not from the dataset)'); % big title on top
 end
 
-function ecg = ecgTrace(t, beatTimes, isWide)
-% add one heartbeat shape at each beat time
+
+%Function to build an ECG line from beat times
+function ecg = ecgTrace(t, beatTimes, isWide) % add one heartbeat shape at each beat time
     ecg = zeros(size(t)); % flat line to start
-    for k = 1:numel(beatTimes)
+    for k = 1:numel(beatTimes) % loop through each beat
         dt   = t - beatTimes(k); % time since this beat
-        bump = @(amp, centre, width) amp * exp(-((dt - centre) / width).^2 / 2); % smooth bump
-        if isWide(k)
-            ecg = ecg + bump(1.2, 0, 0.045) + bump(-0.5, 0.22, 0.07); % wide beat, flipped T
-        else
-            ecg = ecg + bump(0.12, -0.16, 0.025) + bump(-0.1, -0.03, 0.01) ... % P wave, Q dip
-                      + bump(1, 0, 0.012) + bump(-0.2, 0.03, 0.012) ... % R spike, S dip
+        bump = @(amp, centre, width) amp * exp(-((dt - centre) / width).^2 / 2); % smooth bump shape
+        if isWide(k) % wide odd-looking beat
+            ecg = ecg + bump(1.2, 0, 0.045) + bump(-0.5, 0.22, 0.07); % wide spike and flipped T wave
+        else % normal beat
+            ecg = ecg + bump(0.12, -0.16, 0.025) + bump(-0.1, -0.03, 0.01) ... % P wave and Q dip
+                      + bump(1, 0, 0.012) + bump(-0.2, 0.03, 0.012) ... % R spike and S dip
                       + bump(0.3, 0.25, 0.05); % T wave
         end
     end
 end
 
-function names = rhythmNames()
-% full names in N B T VT order
-    names = {'Normal (N)', 'Bigeminy (B)', 'Trigeminy (T)', 'Ventricular tachycardia (VT)'};
+
+%Function to get the full rhythm names
+function names = rhythmNames() % full names in N B T VT order
+    names = {'Normal (N)', 'Bigeminy (B)', 'Trigeminy (T)', 'Ventricular tachycardia (VT)'}; % the 4 names
 end
