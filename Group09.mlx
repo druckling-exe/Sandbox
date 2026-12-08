@@ -1,4 +1,5 @@
-%Please import the sample_testings data file before you run the code!
+%Please run the following command in the command window before running
+% mpminstall arrhythmia_ecg_ml
 clc; % clear the command window first
 close all; % close any old figures
 %clear all; % we have this commented out because the imported data sits in the workspace and clearing in means we have to import it every time
