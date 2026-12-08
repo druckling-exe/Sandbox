@@ -50,7 +50,7 @@ function model = trainModel(X, Y) % random forest that treats rare classes fairl
         'Method', 'Bag', ... % bagged trees make a forest
         'NumLearningCycles', 200, ... % 200 trees
         'Learners', tree, ... % use the tree settings from above
-        'Prior', 'uniform'); % N is 96% of the data so balance the classes
+        'Cost', [0,1,1,5; 1, 0, 1, 5; 1, 1, 0, 5; 10,10,10,0]); % weights the classes differently so that it selects more accurately for arrhythmias
 end
 
 
