@@ -1,3 +1,4 @@
+%Please import the sample_testings data file before you run the code!
 clc; % clear the command window first
 close all; % close any old figures
 %clear all; % we have this commented out because the imported data sits in the workspace and clearing in means we have to import it every time
