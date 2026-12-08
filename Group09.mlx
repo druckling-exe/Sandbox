@@ -4,7 +4,14 @@ close all; % close any old figures
 %clear all; % we have this commented out because the imported data sits in the workspace and clearing in means we have to import it every time
 rng(42); % same random results every run
 
-data = loadData(samples_training); % fix labels and drop empty rows
+TrainData=readtable('samples-training.xlsx');
+TestData=readtable('samples-testing.xlsx');
+TrainData.Gender=categorical(TrainData.Gender);
+TrainData.Arrhythmia=categorical(TrainData.Arrhythmia);
+TestData.Gender=categorical(TestData.Gender);
+TestData.Arrhythmia=categorical(TestData.Arrhythmia);
+
+data = loadData(TrainData); % fix labels and drop empty rows
 
 % look at the data before doing anything else
 plotClasses(data.Arrhythmia); % show how many samples are in each class
